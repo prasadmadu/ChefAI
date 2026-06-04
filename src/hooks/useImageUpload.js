@@ -5,8 +5,7 @@ export const useImageUpload = (onDetected) => {
   const [detecting, setDetecting] = useState(false);
   const [detectError, setDetectError] = useState(null);
 
-  const handleFile = async (e) => {
-    const file = e.target.files?.[0];
+  const processFile = async (file) => {
     if (!file) return;
     setDetecting(true);
     setDetectError(null);
@@ -23,7 +22,6 @@ export const useImageUpload = (onDetected) => {
       });
       const detected = await detectIngredientsFromImage(base64, file.type);
       onDetected(detected);
-      e.target.value = ''; // reset only on success so user can retry same file on error
     } catch (err) {
       setDetectError(err.message);
     } finally {
@@ -31,5 +29,12 @@ export const useImageUpload = (onDetected) => {
     }
   };
 
-  return { detecting, detectError, handleFile };
+  const handleFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await processFile(file);
+    e.target.value = ''; // reset only on success so user can retry same file on error
+  };
+
+  return { detecting, detectError, handleFile, processFile };
 };
