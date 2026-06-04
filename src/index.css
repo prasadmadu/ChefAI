@@ -1,0 +1,52 @@
+/* Font is loaded via <link> in index.html for non-blocking render */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * { box-sizing: border-box; }
+  body {
+    @apply bg-background text-gray-900 font-sans antialiased;
+    margin: 0;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary-400 text-white font-medium text-sm
+      hover:bg-primary-500 active:bg-primary-600 transition-all duration-150 shadow-sm
+      disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border-color bg-surface text-gray-700 font-medium text-sm
+      hover:bg-muted active:bg-gray-100 transition-all duration-150
+      disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center gap-2 px-4 py-2 rounded-lg text-gray-600 font-medium text-sm
+      hover:bg-muted transition-all duration-150;
+  }
+  .input-base {
+    @apply w-full rounded-xl border border-border-color bg-surface px-4 py-3 text-sm text-gray-900
+      placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary-400/30 focus:border-primary-400
+      transition-all duration-150;
+  }
+  .card {
+    @apply bg-surface rounded-2xl border border-border-color shadow-card;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium;
+  }
+  .ai-gradient-text {
+    @apply bg-gradient-to-r from-primary-400 to-[#2D6A4F] bg-clip-text text-transparent;
+  }
+  .skeleton {
+    @apply animate-pulse bg-gradient-to-r from-muted via-gray-100 to-muted bg-[length:200%_100%];
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { @apply bg-gray-200 rounded-full; }
+::-webkit-scrollbar-thumb:hover { @apply bg-gray-300; }
