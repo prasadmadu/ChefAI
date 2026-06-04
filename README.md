@@ -8,7 +8,7 @@ A modern, AI-integrated cooking assistant built with React + Vite, powered by Go
 
 ## Live Demo
 
-[https://chef-3n7it380m-prasadmadus-projects.vercel.app/](https://chef-3n7it380m-prasadmadus-projects.vercel.app/)
+[https://chef-ai-pearl.vercel.app/](https://chef-ai-pearl.vercel.app/)
 
 ## Figma Design
 
@@ -23,7 +23,7 @@ A modern, AI-integrated cooking assistant built with React + Vite, powered by Go
 |---------|---------|
 | AI Smart Search | Natural language search bar with voice input (Web Speech API) and suggestion chips |
 | AI Recipe Recommendations | Ingredient chips + dietary filters + cook time selector → Gemini generates 3–4 structured recipes |
-| Image Ingredient Detection | Upload or capture a food photo → Gemini Vision identifies all visible ingredients |
+| Image Ingredient Detection | Two-button UX: camera icon opens a live `getUserMedia` viewfinder modal (webcam on desktop, rear camera on mobile); gallery icon opens the file picker — Gemini Vision identifies all visible ingredients from either source |
 | Recipe Detail View | Hero image, prep/cook/serves/calories/cuisine meta row, interactive step checklist, AI pro tips, nutrition highlights, Ask ChefAI shortcut |
 | AI Conversational Assistant | Full-page streaming chat with conversation history, context-aware (can receive recipe from detail page) |
 | Floating Chat Widget | Persistent ChefAI button on every page except the full assistant page |
@@ -38,7 +38,7 @@ A modern, AI-integrated cooking assistant built with React + Vite, powered by Go
 |---------|--------|
 | Streaming AI responses | ✅ Real-time token streaming in chat and floating widget |
 | Voice search | ✅ Web Speech API mic button on Home page, auto-submits on silence |
-| Image ingredient detection | ✅ Camera/upload on Home and Recipes pages |
+| Image ingredient detection | ✅ Live camera modal + separate gallery upload on Home and Recipes pages |
 | 7-day meal planner | ✅ Full plan with weekly calorie summary and shopping highlights |
 | Per-recipe Unsplash images | ✅ Optional Unsplash API integration for unique photos per recipe |
 | Category-based image fallback | ✅ 11 cuisine/food-type categories, deterministic per recipe title |
@@ -123,7 +123,8 @@ src/
 ├── components/
 │   ├── layout/        # Header (sticky nav, mobile drawer), Layout wrapper
 │   └── ui/            # RecipeCard, ChatBubble, ChatWidget, SkeletonCard,
-│                      # EmptyState, ErrorState, ErrorBoundary, Breadcrumb
+│                      # EmptyState, ErrorState, ErrorBoundary, Breadcrumb,
+│                      # CameraModal (getUserMedia viewfinder + capture)
 ├── pages/             # One file per route
 │   ├── Home.jsx
 │   ├── Recommendations.jsx
@@ -137,7 +138,7 @@ src/
 ├── hooks/
 │   ├── useFavorites.js    # localStorage favorites with dedup
 │   ├── useVoiceSearch.js  # Web Speech API wrapper
-│   ├── useImageUpload.js  # File → base64, triggers ingredient detection
+│   ├── useImageUpload.js  # File → base64, triggers ingredient detection; exposes handleFile (input event) and processFile (File object) for camera vs. upload sources
 │   └── useStreamingChat.js # Streaming chat state management
 └── utils/
     └── prompts.js         # All system prompts and prompt builder functions
