@@ -8,7 +8,7 @@ A modern, AI-integrated cooking assistant built with React + Vite, powered by Go
 
 ## Live Demo
 
-> _URL to be added after deployment_
+[https://chef-3n7it380m-prasadmadus-projects.vercel.app/](https://chef-3n7it380m-prasadmadus-projects.vercel.app/)
 
 ## Figma Design
 
@@ -83,8 +83,8 @@ A modern, AI-integrated cooking assistant built with React + Vite, powered by Go
 
 ### Local Development
 ```bash
-git clone <repo-url>
-cd thyaga-cooking-ai
+git clone https://github.com/prasadmadu/ChefAI.git
+cd ChefAI
 npm install
 cp .env.example .env
 # Edit .env — set at minimum VITE_GEMINI_API_KEY

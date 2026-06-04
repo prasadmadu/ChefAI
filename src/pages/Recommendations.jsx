@@ -8,6 +8,7 @@ import SkeletonCard from '../components/ui/SkeletonCard';
 import ErrorState from '../components/ui/ErrorState';
 import EmptyState from '../components/ui/EmptyState';
 import Breadcrumb from '../components/ui/Breadcrumb';
+import CameraModal from '../components/ui/CameraModal';
 
 const DIETARY = ['Vegetarian', 'Vegan', 'Gluten-Free', 'Dairy-Free', 'Keto', 'Paleo'];
 const TIMES = ['15 mins', '30 mins', '45 mins', '1 hour', '2+ hours'];
@@ -30,11 +31,19 @@ const CameraIcon = () => (
     <circle cx="12" cy="13" r="4" />
   </svg>
 );
+const UploadIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+    <circle cx="8.5" cy="8.5" r="1.5" />
+    <polyline points="21 15 16 10 5 21" />
+  </svg>
+);
 
 export default function Recommendations() {
   const location = useLocation();
   const { toggleFavorite, isFavorite } = useFavorites();
   const imageInputRef = useRef(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const stateRecipes = Array.isArray(location.state?.recipes) ? location.state.recipes : null;
   const stateIngredients = Array.isArray(location.state?.ingredients) ? location.state.ingredients : [];
   const [recipes, setRecipes] = useState(stateRecipes || []);
@@ -46,12 +55,15 @@ export default function Recommendations() {
   const [dietary, setDietary] = useState([]);
   const [cookTime, setCookTime] = useState('');
   const [cravings, setCravings] = useState('');
-  const { detecting: detectingImage, handleFile: handleImageFile } = useImageUpload((detected) => {
+  const onDetected = (detected) => {
     const newIngredients = [...new Set(detected.filter(Boolean))].filter(
       (d) => !ingredients.includes(d)
     );
     if (newIngredients.length > 0) setIngredients((prev) => [...prev, ...newIngredients]);
-  });
+  };
+  const { detecting: detectingCamera, processFile } = useImageUpload(onDetected);
+  const { detecting: detectingUpload, handleFile: handleImageFile } = useImageUpload(onDetected);
+  const detectingImage = detectingCamera || detectingUpload;
 
   useEffect(() => {
     if (!stateRecipes) fetchRecipes({ ingredients: stateIngredients });
@@ -77,10 +89,9 @@ export default function Recommendations() {
   };
 
   const addIngredient = () => {
-    const val = ingredientInput.trim();
-    if (val && !ingredients.includes(val)) {
-      setIngredients((prev) => [...prev, val]);
-    }
+    const parts = ingredientInput.split(',').map((s) => s.trim()).filter(Boolean);
+    const newOnes = parts.filter((p) => !ingredients.includes(p));
+    if (newOnes.length > 0) setIngredients((prev) => [...prev, ...newOnes]);
     setIngredientInput('');
   };
 
@@ -118,19 +129,36 @@ export default function Recommendations() {
                 className="input-base flex-1 py-2 min-w-0"
               />
               <button onClick={addIngredient} className="btn-secondary px-3 py-2 flex-shrink-0 text-sm">Add</button>
+              {/* Camera — opens live camera modal */}
               <button
-                onClick={() => imageInputRef.current?.click()}
+                onClick={() => setCameraOpen(true)}
                 disabled={detectingImage}
-                title="Detect ingredients from a photo"
-                aria-label="Upload image to detect ingredients"
-                className={`btn-secondary px-3 py-2 flex-shrink-0 ${detectingImage ? 'opacity-60' : ''}`}
+                title="Take a photo with your camera"
+                aria-label="Take photo to detect ingredients"
+                className={`btn-secondary px-3 py-2 flex-shrink-0 ${detectingCamera ? 'opacity-60' : ''}`}
               >
-                {detectingImage ? (
+                {detectingCamera ? (
                   <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                   </svg>
                 ) : <CameraIcon />}
+              </button>
+
+              {/* Upload — opens gallery/file picker */}
+              <button
+                onClick={() => imageInputRef.current?.click()}
+                disabled={detectingImage}
+                title="Upload from gallery"
+                aria-label="Upload photo from gallery"
+                className={`btn-secondary px-3 py-2 flex-shrink-0 ${detectingUpload ? 'opacity-60' : ''}`}
+              >
+                {detectingUpload ? (
+                  <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                ) : <UploadIcon />}
               </button>
               <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageFile} aria-hidden="true" />
             </div>
@@ -251,6 +279,13 @@ export default function Recommendations() {
             />
           ))}
         </div>
+      )}
+
+      {cameraOpen && (
+        <CameraModal
+          onCapture={(file) => { processFile(file); }}
+          onClose={() => setCameraOpen(false)}
+        />
       )}
     </div>
   );

@@ -4,6 +4,7 @@ import { searchRecipes } from '../services/claudeService';
 import { useVoiceSearch } from '../hooks/useVoiceSearch';
 import { useImageUpload } from '../hooks/useImageUpload';
 import ErrorState from '../components/ui/ErrorState';
+import CameraModal from '../components/ui/CameraModal';
 
 const suggestions = [
   'Healthy high-protein dinner under 500 calories',
@@ -40,6 +41,13 @@ const CameraIcon = () => (
     <circle cx="12" cy="13" r="4" />
   </svg>
 );
+const UploadIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+    <circle cx="8.5" cy="8.5" r="1.5" />
+    <polyline points="21 15 16 10 5 21" />
+  </svg>
+);
 
 export default function Home() {
   const navigate = useNavigate();
@@ -47,11 +55,15 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const imageInputRef = useRef(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const { listening, transcript, supported, error: voiceError, start, stop } = useVoiceSearch();
-  const { detecting: detectingImage, handleFile: handleImageFile } = useImageUpload((detected) => {
+  const onDetected = (detected) => {
     if (detected.length > 0) navigate('/recommend', { state: { ingredients: detected } });
     else setError('No ingredients detected. Try a clearer photo.');
-  });
+  };
+  const { detecting: detectingCamera, processFile } = useImageUpload(onDetected);
+  const { detecting: detectingUpload, handleFile: handleImageFile } = useImageUpload(onDetected);
+  const detectingImage = detectingCamera || detectingUpload;
 
   // Sync voice transcript into search input
   useEffect(() => {
@@ -129,22 +141,40 @@ export default function Home() {
 
               {/* Icon buttons group */}
               <div className="flex items-center gap-0.5 flex-shrink-0">
-                {/* Camera */}
+                {/* Camera — opens live camera modal */}
                 <button
-                  onClick={() => imageInputRef.current?.click()}
+                  onClick={() => setCameraOpen(true)}
                   disabled={loading || detectingImage}
-                  aria-label="Detect ingredients from photo"
-                  title="Upload photo to detect ingredients"
+                  aria-label="Take photo to detect ingredients"
+                  title="Take a photo with your camera"
                   className={`p-2 rounded-xl transition-all duration-150 ${
-                    detectingImage ? 'text-primary-500 animate-pulse' : 'text-text-muted hover:text-primary-500 hover:bg-primary-50'
+                    detectingCamera ? 'text-primary-500 animate-pulse' : 'text-text-muted hover:text-primary-500 hover:bg-primary-50'
                   }`}
                 >
-                  {detectingImage ? (
+                  {detectingCamera ? (
                     <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                     </svg>
                   ) : <CameraIcon />}
+                </button>
+
+                {/* Upload — opens gallery/file picker */}
+                <button
+                  onClick={() => imageInputRef.current?.click()}
+                  disabled={loading || detectingImage}
+                  aria-label="Upload photo to detect ingredients"
+                  title="Upload a photo from your gallery"
+                  className={`p-2 rounded-xl transition-all duration-150 ${
+                    detectingUpload ? 'text-primary-500 animate-pulse' : 'text-text-muted hover:text-primary-500 hover:bg-primary-50'
+                  }`}
+                >
+                  {detectingUpload ? (
+                    <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                  ) : <UploadIcon />}
                 </button>
                 <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageFile} aria-hidden="true" />
 
@@ -243,6 +273,13 @@ export default function Home() {
           ))}
         </div>
       </section>
+
+      {cameraOpen && (
+        <CameraModal
+          onCapture={(file) => { processFile(file); }}
+          onClose={() => setCameraOpen(false)}
+        />
+      )}
     </div>
   );
 }
