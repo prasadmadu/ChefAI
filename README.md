@@ -12,7 +12,21 @@ A modern, AI-integrated cooking assistant built with React + Vite, powered by Go
 
 ## Figma Design
 
-> _URL to be added_
+[Chef AI — Figma Design](https://www.figma.com/design/ftGiLcSuBlkzr0K6CnLo7E/Chef-AI?node-id=0-1&t=f61tGwBN37X0OW7O-1)
+
+---
+
+## Design Rationale
+
+The core UX principle was **AI-first, not AI-bolted-on** — every screen exists to expose an AI capability, not the other way around.
+
+- **Floating chat widget on every page** — keeps the conversational assistant one tap away without forcing navigation. Users mid-recipe can ask a question without losing their place.
+- **Streaming responses over loading spinners** — real-time token rendering makes the AI feel responsive and alive rather than a black-box API call. Perceived wait time drops significantly.
+- **Two-button camera/gallery split for ingredient detection** — combining them into one button caused confusion in testing (users expected the file picker, not a live viewfinder). Separating them with distinct icons sets clear expectations.
+- **Skeleton card loading states** — recipe cards have a fixed visual footprint; skeletons eliminate layout shift when results arrive, keeping the page stable.
+- **Ingredient chips + filter row on Recommendations** — structured input (chips) produces more reliable AI output than a free-text field. Filters (dietary, cook time) are passed directly into the prompt as hard constraints.
+- **7-day meal planner auto-saved to localStorage** — planning is a multi-session activity. Auto-save means users return to their plan without re-generating it, reducing API calls and improving the experience.
+- **Breadcrumb + "Ask ChefAI" shortcut on Recipe Detail** — the shortcut pre-loads recipe context into the assistant, removing the friction of retyping a recipe name mid-conversation.
 
 ---
 
@@ -116,7 +130,7 @@ npm run build
 
 ---
 
-## Architecture
+## Architecture Decisions
 
 ```
 src/
@@ -144,9 +158,17 @@ src/
     └── prompts.js         # All system prompts and prompt builder functions
 ```
 
-**Service layer pattern:** All Gemini and Unsplash API calls live in `claudeService.js`. No page or component imports `@google/generative-ai` directly. Swapping AI providers requires changing one file.
+**Service layer (`claudeService.js`):** All Gemini and Unsplash API calls are centralised here. No page or component imports `@google/generative-ai` directly. The decision keeps AI provider details out of UI code — swapping providers (e.g. to OpenAI) requires changing one file, not hunting across components.
 
-**Error boundary:** A React class `ErrorBoundary` wraps all page content so unexpected crashes show a human-readable fallback instead of a blank screen.
+**Custom hooks over a state library:** All cross-cutting state (favorites, voice, image upload, streaming chat) is encapsulated in hooks rather than a store like Redux or Zustand. The app has no shared global state that needs to synchronise across distant components — localStorage handles persistence, and each feature is self-contained. Adding a state library would be overhead without benefit at this scale.
+
+**React + Vite SPA (not Next.js):** The app requires no server-side rendering or SEO indexing — it's a tool, not a content site. Vite's HMR and build speed were the priority. Next.js would add file-system routing conventions and a Node runtime that aren't needed here.
+
+**File-per-route in `pages/`:** Each route maps to one file with no shared business logic between pages. This makes ownership unambiguous and avoids the temptation to build implicit dependencies between pages.
+
+**`localStorage` for persistence:** Favorites and meal plans are user-specific, lightweight, and don't require a backend or auth. localStorage keeps the project self-contained and deployable as a pure static site.
+
+**Error boundary:** A React class `ErrorBoundary` wraps all page content so unexpected crashes (including AI response parsing failures) show a human-readable fallback with a retry option instead of a blank screen.
 
 ---
 
@@ -190,15 +212,30 @@ Every recipe returned from any AI call passes through `normalizeRecipes()` befor
 
 ---
 
-## Prompt Engineering
+## Prompt Engineering Decisions
 
-**Structured JSON output:** Every recipe prompt specifies the exact JSON schema the AI must return, including `imageQuery` for image search. `parseRecipeJSON` handles markdown code fences, bare arrays, and bare objects as fallbacks across 4 extraction strategies.
+**Structured JSON output:** Every recipe prompt specifies the exact JSON schema the AI must return, including an `imageQuery` field (a 1–2 word food keyword) for image search. Forcing a schema in the prompt — rather than parsing free text — drastically reduces normalisation work and makes the UI predictable. `parseRecipeJSON` still implements 4 extraction strategies (unwrap code fence → parse whole response → extract first array → extract first object) because the model occasionally deviates despite the instruction.
 
-**System prompts are role-based:**
+**Role-based system prompts — one role per feature:** Each prompt opens with a persona declaration ("You are an expert culinary assistant…") because a single generic system prompt produced inconsistent output across the six use-cases. Giving the model a narrow role anchors the response style and output format to that specific task.
 - `RECIPE_SYSTEM_PROMPT` — culinary expert; returns `{ recipes: [...] }` with all required fields
 - `SEARCH_SYSTEM_PROMPT` — smart search engine; parses user intent then generates matching recipes
 - `ASSISTANT_SYSTEM_PROMPT` — conversational cooking helper; markdown-formatted responses
 - `IMAGE_DETECTION_PROMPT` — ingredient identifier; returns a JSON array only
 - `MEAL_PLAN_PROMPT` — meal planning specialist; returns a structured 7-day plan with weekly summary
 
-**Input sanitisation:** All user-supplied values (ingredients, dietary prefs, cook time, cravings) are stripped of newlines and capped at 200 characters before being inserted into prompts.
+**Conversation history capped at 10 exchanges:** The assistant sends the full chat history to the model for context. Without a cap, long sessions would approach the context-window limit and increase latency. Ten exchanges preserve enough context for continuity without ballooning token usage.
+
+**Input sanitisation — strip newlines, cap at 200 chars:** User-supplied values (ingredients, dietary prefs, cook time, cravings) are sanitised before prompt insertion. Newlines can break JSON instruction blocks; long free-text inputs can push the prompt over the model's optimal instruction-following range. The 200-character cap is intentionally lenient enough for real input but tight enough to prevent runaway prompt injection.
+
+---
+
+## Challenges Faced
+
+### 1. Gemini API Rate Limiting and Model Availability
+The free-tier quota across Gemini model variants is unpredictable — some models are unavailable in certain regions, others hit 429s after a handful of requests. Building the model fallback chain (six candidates for text, four for vision) and adding automatic 8-second backoff retry logic for 429 errors added significant complexity that wasn't initially scoped. Caching the first successful model per session avoided repeated quota exhaustion on every call.
+
+### 2. Streaming Response Parsing and Rendering
+`streamGenerateContent` emits partial chunks that may split mid-word or mid-JSON-token. Rendering these chunks in real time while preventing layout thrash (the chat container reflowing on every token), maintaining auto-scroll to the latest message, and correctly handling the end-of-stream signal required careful state management in `useStreamingChat.js`.
+
+### 3. AI JSON Hallucination and Schema Drift
+Gemini occasionally wraps JSON output in markdown code fences (` ```json `), returns bare arrays instead of `{ recipes: [...] }`, omits required fields silently, or inlines extra prose before the JSON block. Four distinct extraction strategies were needed in `parseRecipeJSON`, plus the full `normalizeRecipes()` normalization layer to coerce field aliases, numeric types, ingredient/instruction shapes, and IDs. Every prompt iteration risked introducing new schema drift.
